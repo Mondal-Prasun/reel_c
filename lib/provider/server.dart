@@ -14,16 +14,12 @@ class User {
 }
 
 class UserApiState {
-  UserApiState();
-
   User? user;
   String? serverToken;
   ServerState state = ServerState.none;
 }
 
-class Video {
-  Video();
-
+class UploadVideo {
   String videoName = "";
   String videoDes = "";
   String videoFilePath = "";
@@ -32,7 +28,9 @@ class Video {
 final String _localHost = "http://192.168.0.104:8080";
 
 class ApiCubit extends Cubit<ServerState> {
-  ApiCubit() : super(ServerState.none);
+  ApiCubit() : super(ServerState.none) {
+    checkHeath();
+  }
 
   Future<void> checkHeath() async {
     try {
@@ -50,16 +48,12 @@ class ApiCubit extends Cubit<ServerState> {
   }
 }
 
-class UserApiCubit extends Cubit<UserApiState?> {
+class UserApiCubit extends Cubit<UserApiState> {
   UserApiCubit() : super(UserApiState());
 
   Future<void> signUp(User user) async {
     try {
-      UserApiState userState = UserApiState();
-
-      userState.state = ServerState.loading;
-
-      emit(userState);
+      emit(UserApiState()..state = ServerState.loading);
 
       final body = json.encode({
         "Username": user.userName,
@@ -71,13 +65,14 @@ class UserApiCubit extends Cubit<UserApiState?> {
 
       final parsedRes = json.decode(res.body) as Map<String, dynamic>;
 
-      userState.user = user;
-      userState.serverToken = parsedRes["Token"];
-      userState.state = ServerState.done;
+      emit(
+        UserApiState()
+          ..user = user
+          ..serverToken = parsedRes["Token"]
+          ..state = ServerState.done,
+      );
 
-      emit(userState);
-
-      debugPrint(userState.serverToken);
+      debugPrint(parsedRes["Token"]);
     } catch (e) {
       emit(UserApiState()..state = ServerState.error);
       debugPrint("cannot signup ${e.toString()}");
@@ -90,7 +85,7 @@ class UploadVideoCubit extends Cubit<ServerState> {
 
   Future<void> uploadVideo({
     required String serverToken,
-    required Video video,
+    required UploadVideo video,
   }) async {
     emit(ServerState.loading);
     final String fullToken = "Bearer $serverToken";
@@ -119,6 +114,67 @@ class UploadVideoCubit extends Cubit<ServerState> {
     } catch (e) {
       debugPrint(e.toString());
       emit(ServerState.error);
+    }
+  }
+}
+
+class ReelVideo {
+  const ReelVideo({
+    required this.userId,
+    required this.vidId,
+    required this.vidName,
+    required this.vidDes,
+    required this.vidDestination,
+  });
+  final String userId;
+  final String vidId;
+  final String vidName;
+  final String vidDes;
+  final String vidDestination;
+}
+
+class VideoList {
+  List<ReelVideo> videoList = [];
+  ServerState state = ServerState.none;
+
+  VideoList();
+
+  VideoList.fromBody(List<dynamic> body)
+    : videoList = body
+          .map(
+            (e) => ReelVideo(
+              userId: e["UserId"] as String,
+              vidId: e["vidId"] as String,
+              vidName: e["VidName"] as String,
+              vidDes: e["VidDes"] as String,
+              vidDestination: e["VidDestination"] as String,
+            ),
+          )
+          .toList();
+}
+
+class VideoListCubit extends Cubit<VideoList> {
+  VideoListCubit() : super(VideoList());
+
+  Future<void> getVideoList({required String serverToken}) async {
+    emit(VideoList()..state = ServerState.loading);
+
+    final String fullToken = "Bearer $serverToken";
+
+    try {
+      final res = await http.get(
+        Uri.parse("$_localHost/getVideos"),
+        headers: {"Authorization": fullToken},
+      );
+
+      final body = json.decode(res.body) as List;
+
+      emit(VideoList.fromBody(body)..state = ServerState.done);
+      debugPrint(body.toString());
+    } catch (e) {
+      emit(VideoList()..state = ServerState.error);
+
+      debugPrint("Cant get Videos: ${e.toString()}");
     }
   }
 }

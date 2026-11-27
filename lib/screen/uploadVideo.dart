@@ -18,7 +18,7 @@ class _UploadVideoScreenState extends State<UploadVideoScreen> {
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
-  Video video = Video();
+  UploadVideo video = UploadVideo();
 
   @override
   Widget build(BuildContext context) {

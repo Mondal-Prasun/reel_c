@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:reel_c/provider/methodChannel.dart';
 import 'package:reel_c/provider/server.dart';
-import 'package:reel_c/screen/uploadVideo.dart';
+import 'package:reel_c/screen/reelScreen.dart';
 import 'package:reel_c/widget/customTextField.dart';
 
 class LoginClass extends StatefulWidget {
@@ -20,15 +19,10 @@ class _LoginClassState extends State<LoginClass> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: BlocBuilder<ApiCubit, ServerState>(
-        builder: (BuildContext ctx, ServerState state) {
-          if (state == ServerState.none) {
-            () async {
-              await context.read<ApiCubit>().checkHeath();
-            }();
-          }
-
-          return switch (state) {
+      body: BlocConsumer<ApiCubit, ServerState>(
+        listener: (ctx, state) {},
+        builder: (BuildContext apiCtx, ServerState apiState) {
+          return switch (apiState) {
             ServerState.done => Center(
               child: Form(
                 key: _fromKey,
@@ -75,24 +69,53 @@ class _LoginClassState extends State<LoginClass> {
                       },
                     ),
 
-                    ElevatedButton(
-                      onPressed: () async {
-                        if (_fromKey.currentState!.validate()) {
-                          _fromKey.currentState!.save();
-
-                          await context.read<UserApiCubit>().signUp(user);
-
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => BlocProvider(
-                                create: (_) => VideoMethodCubit(),
-                                child: UploadVideoScreen(),
+                    BlocConsumer<UserApiCubit, UserApiState>(
+                      listener: (userCtx, userState) {
+                        switch (userState.state) {
+                          case ServerState.loading:
+                            break;
+                          case ServerState.done:
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => BlocProvider(
+                                  create: (_) => VideoListCubit(),
+                                  child: Reelscreen(
+                                    serverToken: userState.serverToken!,
+                                  ),
+                                ),
                               ),
-                            ),
-                          );
+                            );
+                            break;
+                          case .error:
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  "Cannot Sing up! Something Went Worng",
+                                ),
+                              ),
+                            );
+                            break;
+                          case .none:
+                            break;
                         }
                       },
-                      child: Text("Save"),
+                      builder: (buildCtx, buildState) {
+                        if (buildState.state == .none ||
+                            buildState.state == .error) {
+                          return ElevatedButton(
+                            onPressed: () {
+                              if (_fromKey.currentState!.validate()) {
+                                _fromKey.currentState!.save();
+
+                                buildCtx.read<UserApiCubit>().signUp(user);
+                              }
+                            },
+                            child: Text("Save"),
+                          );
+                        } else {
+                          return CircularProgressIndicator(color: Colors.green);
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -101,8 +124,18 @@ class _LoginClassState extends State<LoginClass> {
             ServerState.loading => Center(
               child: CircularProgressIndicator(color: Colors.white),
             ),
-            ServerState.error => Center(child: Text("Cannot get Server")),
-            ServerState.none => Center(child: Text("Fetching Server")),
+            ServerState.error => Center(
+              child: Text(
+                "Cannot get Server",
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+            ServerState.none => Center(
+              child: Text(
+                "Fetching Server",
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
           };
         },
       ),
