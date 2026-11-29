@@ -2,6 +2,7 @@ package sqlitedb
 
 import (
 	"database/sql"
+	"strings"
 
 	_ "github.com/mattn/go-sqlite3"
 	"golang.org/x/crypto/bcrypt"
@@ -130,12 +131,15 @@ func (db *SqliteDb) GetShortVideos() (*[]VideoHLS, error) {
 			return nil, err
 		}
 
+		sanitTizedVidUrl := strings.TrimSpace(videoUrl)
+
+
 		videos = append(videos, VideoHLS{
 			UserId:         userId,
 			VidId:          id,
 			VidName:        VidName,
 			VidDes:         VidDes,
-			VidDestination: videoUrl,
+			VidDestination: sanitTizedVidUrl[2:],
 		})
 
 	}

@@ -27,6 +27,13 @@ class UploadVideo {
 
 final String _localHost = "http://192.168.0.104:8080";
 
+class UrlCubit extends Cubit<String> {
+  UrlCubit(String restOfUrl)
+    : super(
+        "$_localHost/hls/${restOfUrl.replaceFirst("processJobs/", "").trim()}/output.m3u8",
+      );
+}
+
 class ApiCubit extends Cubit<ServerState> {
   ApiCubit() : super(ServerState.none) {
     checkHeath();
@@ -144,9 +151,9 @@ class VideoList {
           .map(
             (e) => ReelVideo(
               userId: e["UserId"] as String,
-              vidId: e["vidId"] as String,
+              vidId: e["VidId"] as String,
               vidName: e["VidName"] as String,
-              vidDes: e["VidDes"] as String,
+              vidDes: e["VideDes"] as String,
               vidDestination: e["VidDestination"] as String,
             ),
           )
@@ -163,11 +170,13 @@ class VideoListCubit extends Cubit<VideoList> {
 
     try {
       final res = await http.get(
-        Uri.parse("$_localHost/getVideos"),
+        Uri.parse("$_localHost/secure/getVideos"),
         headers: {"Authorization": fullToken},
       );
 
       final body = json.decode(res.body) as List;
+
+      debugPrint(body.toString());
 
       emit(VideoList.fromBody(body)..state = ServerState.done);
       debugPrint(body.toString());
@@ -176,5 +185,9 @@ class VideoListCubit extends Cubit<VideoList> {
 
       debugPrint("Cant get Videos: ${e.toString()}");
     }
+  }
+
+  void resetVideoList() {
+    emit(VideoList()..state = ServerState.none);
   }
 }
